@@ -1,0 +1,64 @@
+name: Vermicelli release
+description: Record a release in Vermicelli and, if you want, wait until a healthy deployment runs it.
+author: namig7
+branding:
+  icon: tag
+  color: orange
+inputs:
+  url:
+    description: Address of your Vermicelli, for example https://vermicelli.example.com
+    required: true
+  app-id:
+    description: Number of the application, from its address in Vermicelli
+    required: true
+  api-key:
+    description: API key of a release increment of the application. Keep it in the secrets of the repository.
+    required: true
+  release-notes:
+    description: What changed. By default the text of the GitHub release, or else the pushed commits.
+    required: false
+  commit:
+    description: The released commit. By default the commit of the workflow.
+    required: false
+  version:
+    description: Do not create a release, only check this one. Use it in a job that runs after the deploy.
+    required: false
+  wait:
+    description: Wait up to this many seconds until a healthy deployment reports the release. The step fails if none does.
+    required: false
+    default: '0'
+  environment:
+    description: With wait or version, count only deployments of this environment, for example production.
+    required: false
+  require-commit:
+    description: With wait or version, the deployment also has to report the released commit (true or false).
+    required: false
+    default: 'false'
+outputs:
+  version:
+    description: Number of the release
+    value: ${{ steps.run.outputs.version }}
+  status:
+    description: "With wait or version: verified, pending, failing, overdue and so on. Empty when nothing was checked."
+    value: ${{ steps.run.outputs.status }}
+  application-url:
+    description: Page of the application in Vermicelli. Empty when only an existing release was checked.
+    value: ${{ steps.run.outputs.application-url }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      # Values go through the environment, never into the script text: a commit message can hold anything.
+      env:
+        VERMICELLI_URL: ${{ inputs.url }}
+        VERMICELLI_APP_ID: ${{ inputs.app-id }}
+        VERMICELLI_API_KEY: ${{ inputs.api-key }}
+        VERMICELLI_NOTES: ${{ inputs.release-notes || github.event.release.body }}
+        VERMICELLI_COMMIT: ${{ inputs.commit || github.sha }}
+        VERMICELLI_VERSION: ${{ inputs.version }}
+        VERMICELLI_WAIT: ${{ inputs.wait }}
+        VERMICELLI_ENVIRONMENT: ${{ inputs.environment }}
+        VERMICELLI_REQUIRE_COMMIT: ${{ inputs.require-commit }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: bash "$ACTION_PATH/release.sh"
